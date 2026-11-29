@@ -378,10 +378,11 @@ st.markdown(f"""
 
 if "current_plan" not in st.session_state:
     st.session_state.current_plan = get_instant_default_plan()
+    st.session_state.plan_source = "Instant Baseline (Lucknow • AQI 365)"
 
 if generate_btn:
-    with st.spinner("Synthesizing live AI blueprint for your exact inputs..."):
-        st.session_state.current_plan = generate_smog_plan(
+    with st.spinner(f"Synthesizing custom AI blueprint for {city_input} (AQI {aqi_input})..."):
+        result = generate_smog_plan(
             city=city_input,
             aqi=aqi_input,
             household_profile=household_profile,
@@ -389,9 +390,19 @@ if generate_btn:
             has_purifier=has_purifier,
             budget_level=budget_level
         )
-        st.toast("Custom AI Plan Updated!", icon="✅")
+        if isinstance(result, tuple):
+            st.session_state.current_plan, st.session_state.plan_source = result
+        else:
+            st.session_state.current_plan = result
+            st.session_state.plan_source = f"Custom Plan ({city_input} • AQI {aqi_input})"
+        st.toast(f"Updated: {st.session_state.plan_source}", icon="✅")
+
+# Guard against stale tuple in session_state from a prior reload
+if isinstance(st.session_state.current_plan, tuple):
+    st.session_state.current_plan, st.session_state.plan_source = st.session_state.current_plan
 
 plan = st.session_state.current_plan
+st.caption(f"⚙️ **Active Synthesis Mode:** `{st.session_state.get('plan_source', 'Ready')}`")
 
 # Risk Advisory Banner
 if aqi_input >= 300:
