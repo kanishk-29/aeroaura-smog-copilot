@@ -13,6 +13,7 @@ def _get_api_key() -> str:
     if not key:
         try:
             import streamlit as st
+
             key = str(st.secrets.get("GEMINI_API_KEY", ""))
         except Exception:
             key = ""
@@ -20,38 +21,22 @@ def _get_api_key() -> str:
 
 
 class ActionItem(BaseModel):
-    title: str = Field(description="Short punchy action title")
-    description: str = Field(description="Practical, hyper-local instructions")
-    timing_or_cost: str = Field(description="When to do it or estimated cost in local currency")
-    direct_impact_metric: str = Field(
-        description="Quantifiable benefit, e.g., 'Cuts indoor PM2.5 by ~45%' or 'Saves 4.2 kg CO2/week'"
-    )
-    why_it_works: str = Field(description="Clear 1-sentence scientific explanation of the direct impact")
+    title: str = Field(description="Short action title")
+    description: str = Field(description="Clear practical instruction")
+    timing_or_cost: str = Field(description="Timing window or estimated cost")
+    direct_impact_metric: str = Field(description="Quantifiable PM2.5 or CO2 impact")
+    why_it_works: str = Field(description="One-sentence scientific explanation")
 
 
 class SmogActionPlan(BaseModel):
-    risk_summary: str = Field(description="2-sentence urgent, empathetic summary of current local air risk")
-    cigarette_equivalent: float = Field(
-        description="Estimated passive cigarettes smoked today based on AQI (approx 1 cigarette per 22 ug/m3 PM2.5)"
-    )
-    estimated_pm25_reduction_pct: int = Field(
-        description="Total estimated % reduction in personal PM2.5 exposure if user follows this plan"
-    )
-    weekly_co2_saved_kg: float = Field(
-        description="Total estimated kg of CO2 saved per week from sustainable swaps"
-    )
-    daily_routine: List[ActionItem] = Field(
-        description="3 time-blocked daily routine adjustments for low emission and low exposure"
-    )
-    indoor_air_hacks: List[ActionItem] = Field(
-        description="3 tailored indoor air quality hacks based on their budget/equipment"
-    )
-    sustainable_swaps: List[ActionItem] = Field(
-        description="3 low-emission lifestyle alternatives tailored to their commute and home"
-    )
-    community_action: str = Field(
-        description="1 high-impact action for their apartment complex, school, or neighborhood"
-    )
+    risk_summary: str = Field(description="Two-sentence summary of local air quality risk")
+    cigarette_equivalent: float = Field(description="Daily passive cigarette equivalent")
+    estimated_pm25_reduction_pct: int = Field(description="Estimated personal PM2.5 reduction percentage")
+    weekly_co2_saved_kg: float = Field(description="Estimated weekly CO2 savings in kg")
+    daily_routine: List[ActionItem] = Field(description="Three daily routine actions")
+    indoor_air_hacks: List[ActionItem] = Field(description="Three indoor air quality actions")
+    sustainable_swaps: List[ActionItem] = Field(description="Three low-emission lifestyle swaps")
+    community_action: str = Field(description="One neighborhood or building-level action")
 
 
 def get_instant_default_plan(
@@ -60,155 +45,164 @@ def get_instant_default_plan(
     household_profile: str = "Family with school kids & elderly grandparents",
     commute_mode: str = "Petrol/Diesel Car & Auto-rickshaw",
     has_purifier: str = "No air purifier (Budget DIY only)",
+    budget_level: str = "Low-cost / DIY friendly",
 ) -> SmogActionPlan:
-    cig_eq = round(max(0.4, aqi / 25.5), 1)
-    reduction = 76 if "Multiple HEPA" in has_purifier else (68 if "1 HEPA" in has_purifier else 61)
-    co2_saved = (
-        16.4
-        if "Car" in commute_mode
-        else (11.2 if "Two-wheeler" in commute_mode else (8.4 if "Transit" in commute_mode else 5.2))
-    )
-
-    if aqi >= 250:
-        routine_1 = ActionItem(
-            title=f"Lockdown Morning Inversion Window in {city}",
-            description=f"Keep all outdoor walks, school runs, and balcony time strictly indoors before 10:45 AM while AQI is {aqi}.",
-            timing_or_cost="6:00 AM - 10:45 AM (Free)",
-            direct_impact_metric="Cuts peak morning PM2.5 inhalation by ~62%",
-            why_it_works="Severe winter temperature inversions trap dense ground-level exhaust within breathing height until late-morning sun warms the surface.",
-        )
-    elif aqi >= 120:
-        routine_1 = ActionItem(
-            title=f"Shift Outdoor Exercise to Mid-Afternoon in {city}",
-            description=f"Move jogging, cycling, or park visits from 7 AM to 3:00 PM when {city}'s AQI ({aqi}) dips to its daily low.",
-            timing_or_cost="2:30 PM - 4:15 PM (Free)",
-            direct_impact_metric="Lowers exercise lung particulate dose by ~44%",
-            why_it_works="Deep aerobic breathing draws higher PM2.5 deep into alveoli; afternoon thermal mixing disperses ground pollutants.",
-        )
-    else:
-        routine_1 = ActionItem(
-            title=f"Maintain Clean-Air Morning Routine in {city}",
-            description=f"Ambient AQI ({aqi}) is safe for morning outdoor activity; prioritize tree-lined routes away from main arterial traffic.",
-            timing_or_cost="7:00 AM - 9:30 AM (Free)",
-            direct_impact_metric="Reduces roadside black-carbon exposure by ~30%",
-            why_it_works="Even on cleaner days, busy intersections have higher ultrafine tailpipe emissions than residential lanes.",
-        )
+    cig_eq = round(max(0.4, aqi / 25.0), 1)
 
     if "Multiple HEPA" in has_purifier:
+        reduction = 76
         iaq_1 = ActionItem(
-            title="Positive-Pressure Bedroom & Living Zone Sealing",
-            description="Run HEPA units continuously on Medium-High with bedroom doors closed to maintain positive clean-air pressure.",
-            timing_or_cost="24/7 Continuous (~Rs 18/day power)",
-            direct_impact_metric="Maintains indoor PM2.5 below 25 ug/m3 (-84%)",
-            why_it_works="Continuous CADR filtration outpaces outdoor smog seeping through window frames.",
+            title=f"Continuous Multi-Room HEPA Filtration in {city}",
+            description="Run purifiers continuously on medium-high with bedroom doors closed while AQI stays elevated.",
+            timing_or_cost="24/7 (Moderate power cost)",
+            direct_impact_metric="Cuts indoor PM2.5 exposure by up to 82%",
+            why_it_works="Steady filtration outpaces fine particles seeping through window and door gaps.",
         )
     elif "1 HEPA" in has_purifier:
+        reduction = 68
         iaq_1 = ActionItem(
-            title="Portable Clean-Air Sanctuary Room Rotation",
-            description="Keep your single HEPA purifier in the living room by day and move it to the bedroom 45 mins before sleep with doors shut.",
-            timing_or_cost="Day/Night Rotation (Rs 0 extra)",
-            direct_impact_metric="Cuts 16-hour daily PM2.5 exposure by ~68%",
-            why_it_works="Concentrating one purifier's airflow in an occupied, closed room maximizes air changes per hour.",
+            title="Day-to-Night Single Purifier Zone Shift",
+            description="Keep your purifier in the main living area by day and move it to the bedroom 45 minutes before sleep.",
+            timing_or_cost="Daily rotation (Rs 0 extra)",
+            direct_impact_metric="Reduces 16-hour indoor PM2.5 load by ~68%",
+            why_it_works="Focusing clean airflow in one closed room raises air exchanges where you spend the most hours.",
         )
     else:
+        reduction = 61
         iaq_1 = ActionItem(
-            title="DIY Corsi-Rosenthal Box Fan Filter Build",
-            description="Attach a MERV-13 or HEPA pleated filter sheet to a pedestal or box fan in your main sleeping room.",
-            timing_or_cost="Rs 1,800 one-time DIY build",
-            direct_impact_metric="Reduces indoor PM2.5 by up to 65% in 45 mins",
-            why_it_works="High-volume fan airflow through pleated filter media captures fine combustion particles at a fraction of commercial purifier cost.",
+            title="DIY Box-Fan Pleated Filter Setup",
+            description="Secure a MERV-13 or HEPA pleated filter to a box or pedestal fan in your primary room.",
+            timing_or_cost=f"One-time setup ({budget_level})",
+            direct_impact_metric="Lowers room PM2.5 by ~60% within an hour",
+            why_it_works="Pleated filter media traps fine combustion particles when air is pulled steadily across the surface.",
         )
 
     if "Car" in commute_mode:
+        co2_saved = 16.2
         swap_1 = ActionItem(
-            title=f"2-Day {city} Metro / Carpool Commute Shift",
-            description="Replace two solo car commutes each week with Metro/bus or carpool with a neighbor on the same route.",
-            timing_or_cost="2 days/week (Saves Rs 650/week fuel)",
-            direct_impact_metric="Saves 10.6 kg CO2 & 22g tailpipe PM/week",
-            why_it_works="Eliminating cold-start urban car trips directly cuts primary exhaust particulates and road dust.",
+            title=f"Two-Day {city} Carpool or Transit Swap",
+            description="Replace two solo car trips each week with metro, bus, or shared rides on your regular corridor.",
+            timing_or_cost="2 days/week (Saves fuel cost)",
+            direct_impact_metric="Saves ~10.5 kg CO2/week",
+            why_it_works="Fewer solo vehicle trips cut both tailpipe exhaust and road-dust resuspension.",
         )
     elif "Two-wheeler" in commute_mode:
+        co2_saved = 11.0
         swap_1 = ActionItem(
-            title="N95 Under-Helmet Seal + Transit Swap",
-            description="Wear a snug N95 mask under your helmet on high-traffic corridors and shift 2 weekly trips to public transit.",
-            timing_or_cost="Rs 150 mask + 2 transit days/week",
-            direct_impact_metric="Blocks 95% inhaled PM2.5 + saves 6.8 kg CO2/week",
-            why_it_works="Two-wheeler riders travel directly in vehicle exhaust plumes at higher concentration than enclosed cabins.",
+            title="Snug N95 Mask + Off-Peak Two-Wheeler Trips",
+            description="Wear a well-fitted N95 mask on traffic-heavy roads and combine errands into fewer trips.",
+            timing_or_cost="Daily commute (Low cost)",
+            direct_impact_metric="Cuts inhaled PM2.5 & saves ~6.5 kg CO2/week",
+            why_it_works="Riders on open two-wheelers sit directly in vehicle exhaust plumes with no cabin shell.",
         )
     elif "Transit" in commute_mode:
+        co2_saved = 8.4
         swap_1 = ActionItem(
-            title="E-Rickshaw Last-Mile + Off-Peak Boarding",
-            description="Use electric e-rickshaws instead of diesel autos for last-mile station legs and wear an N95 on busy platforms.",
-            timing_or_cost="Daily Commute (Rs 0 extra)",
-            direct_impact_metric="Cuts transit PM2.5 dose by 75% + saves 4.5 kg CO2/week",
-            why_it_works="Zero-tailpipe electric last-mile feeders eliminate localized diesel soot in narrow neighborhood lanes.",
+            title="Clean Last-Mile Feeder & Off-Peak Travel",
+            description="Use electric or walking last-mile links instead of diesel autos and travel outside peak rush hours when possible.",
+            timing_or_cost="Daily commute (Rs 0 extra)",
+            direct_impact_metric="Saves ~4.8 kg CO2/week",
+            why_it_works="Reducing stop-and-go diesel idling lowers street-level nitrogen oxides and fine soot.",
         )
     else:
+        co2_saved = 5.4
         swap_1 = ActionItem(
-            title="Batch Grocery & Parcel Deliveries",
-            description="Consolidate online orders into one weekly delivery slot to cut neighborhood delivery-van trips.",
-            timing_or_cost="Weekly Batching (Saves delivery fees)",
-            direct_impact_metric="Cuts hyper-local van emissions by 3.4 kg CO2/week",
-            why_it_works="Fewer stop-and-go delivery vehicles in residential lanes reduces street-level NOx and PM2.5.",
+            title="Weekly Batching of Deliveries & Errands",
+            description="Group online deliveries and local errands into one planned schedule instead of frequent single trips.",
+            timing_or_cost="Weekly planning (Free)",
+            direct_impact_metric="Saves ~3.2 kg CO2/week",
+            why_it_works="Fewer delivery stop-starts in residential lanes reduce localized combustion emissions.",
         )
 
+    if aqi >= 250:
+        routine_1 = ActionItem(
+            title=f"Avoid Early-Morning Smog Trap in {city}",
+            description=f"Keep outdoor walks and school commutes indoors until mid-morning while {city} AQI is {aqi}.",
+            timing_or_cost="Early morning (Free)",
+            direct_impact_metric="Cuts morning PM2.5 intake by ~58%",
+            why_it_works="Cool overnight air and weak mixing trap ground-level pollutants near the surface until daytime warming.",
+        )
+    elif aqi >= 100:
+        routine_1 = ActionItem(
+            title=f"Shift Outdoor Activity to Afternoon in {city}",
+            description=f"Move brisk outdoor exercise to the afternoon when atmospheric mixing is stronger than early morning.",
+            timing_or_cost="Afternoon window (Free)",
+            direct_impact_metric="Reduces exertion particulate dose by ~40%",
+            why_it_works="Faster breathing pulls more fine particles deep into the lungs when air is stagnant.",
+        )
+    else:
+        routine_1 = ActionItem(
+            title=f"Use Low-Traffic Green Routes in {city}",
+            description=f"Enjoy outdoor time at AQI {aqi} along parks or quiet streets away from heavy arterial traffic.",
+            timing_or_cost="Daytime (Free)",
+            direct_impact_metric="Lowers traffic-smoke exposure by ~28%",
+            why_it_works="Pollutant concentrations drop sharply within a short distance of busy roadways.",
+        )
+
+    severity_word = "high" if aqi >= 250 else ("moderate-to-high" if aqi >= 100 else "low-to-moderate")
+
     return SmogActionPlan(
-        risk_summary=f"In {city} at AQI {aqi}, ambient particulate concentration poses {'severe' if aqi >= 250 else 'notable'} respiratory load for {household_profile.lower()}. Following this customized protocol cuts personal PM2.5 inhalation by {reduction}% and saves {co2_saved} kg CO2 weekly.",
+        risk_summary=(
+            f"In {city} at AQI {aqi}, air quality poses a {severity_word} exposure risk for {household_profile.lower()}. "
+            f"Following this plan is estimated to cut personal PM2.5 exposure by {reduction}% and save {co2_saved} kg CO2 per week."
+        ),
         cigarette_equivalent=cig_eq,
         estimated_pm25_reduction_pct=reduction,
         weekly_co2_saved_kg=co2_saved,
         daily_routine=[
             routine_1,
             ActionItem(
-                title="25-Minute Afternoon Cross-Ventilation Flush",
-                description="Open opposite windows strictly between 2:30 PM and 3:00 PM to flush indoor CO2, then seal immediately.",
-                timing_or_cost="2:30 PM - 3:00 PM (Free)",
-                direct_impact_metric="Flushes stale indoor air while keeping PM2.5 35% lower",
-                why_it_works="Afternoon solar heating lifts the atmospheric boundary layer, diluting outdoor smog to its daily minimum.",
+                title="Short Midday Cross-Ventilation Check",
+                description="Ventilate rooms briefly only when outdoor air is cleaner than trapped indoor air, then close windows.",
+                timing_or_cost="Mid-afternoon (Free)",
+                direct_impact_metric="Balances indoor freshness and PM2.5 control",
+                why_it_works="Brief targeted airing refreshes stale indoor air without letting prolonged smog build up.",
             ),
             ActionItem(
-                title="Saline Nasal Rinse & Evening Warm Steam",
-                description="Do a 2-minute isotonic saline nasal rinse after returning indoors to clear trapped particulate matter from nasal cilia.",
-                timing_or_cost="Evening / Post-Commute (Rs 20)",
-                direct_impact_metric="Clears ~50% of upper-airway trapped PM10/PM2.5",
-                why_it_works="Restores mucociliary clearance before ultrafine particles trigger overnight airway inflammation.",
+                title="Post-Outing Face & Nasal Care",
+                description="Wash exposed skin and rinse nasal passages gently after returning from smoky or dusty streets.",
+                timing_or_cost="After outdoor trips (Low cost)",
+                direct_impact_metric="Removes surface dust and irritants early",
+                why_it_works="Clearing settled particles limits ongoing irritation of nasal and upper-airway linings.",
             ),
         ],
         indoor_air_hacks=[
             iaq_1,
             ActionItem(
-                title="Wet-Mopping & Damp Microfiber Dusting Only",
-                description="Replace dry broom sweeping with damp mopping twice daily and wipe window sills with a wet cloth.",
-                timing_or_cost="Morning & Evening (Rs 0)",
-                direct_impact_metric="Prevents 40% of settled heavy-metal dust resuspension",
-                why_it_works="Dry sweeping launches settled PM2.5 and PM10 back into indoor breathing zones for hours.",
+                title="Wet Mopping Instead of Dry Sweeping",
+                description="Use a damp mop or cloth rather than a dry broom on floors and window ledges.",
+                timing_or_cost="Daily (Free)",
+                direct_impact_metric="Cuts indoor dust resuspension by ~40%",
+                why_it_works="Dry sweeping lifts settled fine and coarse dust back into breathing height.",
             ),
             ActionItem(
-                title="Door Bottom Draft-Sealing Strips",
-                description="Seal bottom gaps of main entrance and balcony doors using rolled damp towels or Rs 150 adhesive foam strips.",
-                timing_or_cost="Rs 150 / 10 mins setup",
-                direct_impact_metric="Blocks 50% of overnight outdoor smog infiltration",
-                why_it_works="Stack-effect pressure pulls cold, polluted night air through unsealed door cracks even when windows are shut.",
+                title="Seal Gaps Under Main & Balcony Doors",
+                description="Place draft stoppers or rolled towels along door gaps facing corridors or outdoor air.",
+                timing_or_cost=f"Quick home fix ({budget_level})",
+                direct_impact_metric="Reduces draft-driven particle entry by ~45%",
+                why_it_works="Pressure differences draw outside air through gaps even when windows are shut.",
             ),
         ],
         sustainable_swaps=[
             swap_1,
             ActionItem(
-                title="High-Heat Kitchen Exhaust + Lid-On Cooking",
-                description="Run kitchen chimney/exhaust on high during frying/tadka and keep lids on pots to shorten burner time.",
-                timing_or_cost="Every meal (Saves 15% cooking fuel)",
-                direct_impact_metric="Cuts indoor kitchen PM2.5 spikes by 70%",
-                why_it_works="Cooking oils and gas combustion generate high indoor PM2.5 spikes if not vented immediately.",
+                title="Exhaust Hood + Covered Cooking",
+                description="Turn on kitchen exhaust during cooking and keep pot lids on to cook faster with less fuel.",
+                timing_or_cost="Every meal (Saves fuel)",
+                direct_impact_metric="Cuts kitchen smoke spikes by up to 65%",
+                why_it_works="High-heat cooking releases fine aerosols quickly if not captured at the source.",
             ),
             ActionItem(
-                title="Zero Leaf-Burning & Society Composting",
-                description=f"Bag fallen winter leaves in your {city} complex for composting instead of evening leaf-burning piles.",
-                timing_or_cost="Evening / Weekly (Free)",
-                direct_impact_metric="Prevents 2.6 kg CO2 & toxic dioxin smoke/week",
-                why_it_works="Smoldering damp winter leaves produce heavy fine particulate smoke compared to clean composting.",
+                title="Zero Leaf or Waste Burning",
+                description=f"Keep dry leaves and yard waste out of open fires in {city}; compost or use municipal collection instead.",
+                timing_or_cost="Weekly (Free)",
+                direct_impact_metric="Prevents ~2.5 kg CO2 & smoke/week",
+                why_it_works="Smoldering yard fires release dense fine particles and irritating gases at neighborhood level.",
             ),
         ],
-        community_action=f"Launch a No-Idling and Zero Leaf-Burning rule with your {city} RWA/apartment security; stopping gate leaf fires and delivery-van idling cuts hyper-local neighborhood PM2.5 by up to 30%.",
+        community_action=(
+            f"Coordinate with neighbors or building staff in {city} to stop idling vehicles at gates and prevent open leaf burning."
+        ),
     )
 
 
@@ -220,35 +214,33 @@ def generate_smog_plan(
     has_purifier: str,
     budget_level: str,
 ) -> Tuple[SmogActionPlan, str]:
-    api_key = _get_api_key()
-    if not api_key:
-        return (
-            get_instant_default_plan(city, aqi, household_profile, commute_mode, has_purifier),
-            "Smart Local Engine (Missing GEMINI_API_KEY)",
-        )
-
-    # 45-second timeout fits your 30-50s window while preventing multi-minute hangs
-    client = genai.Client(
-        api_key=api_key,
-        http_options=types.HttpOptions(timeout=45000),
+    fallback = get_instant_default_plan(
+        city=city,
+        aqi=aqi,
+        household_profile=household_profile,
+        commute_mode=commute_mode,
+        has_purifier=has_purifier,
+        budget_level=budget_level,
     )
 
-    prompt = f"""
-    You are AeroAura, an environmental health scientist and hyper-local urban sustainability advisor.
-    Create a deeply customized, specific winter smog survival & low-emission plan for:
-    - City: {city}
-    - Current AQI: {aqi}
-    - Household: {household_profile}
-    - Commute: {commute_mode}
-    - Indoor Air Setup: {has_purifier}
-    - Budget Tier: {budget_level}
+    api_key = _get_api_key()
+    if not api_key:
+        return fallback, "Smart Parametric Plan (No GEMINI_API_KEY configured)"
 
-    Make every single title and description explicitly tailored to {city}, AQI {aqi}, {household_profile}, {commute_mode}, {has_purifier}, and {budget_level}.
-    Quantify realistic PM2.5 % reduction and CO2 kg saved for every item.
-    """
+    client = genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(timeout=30000),
+    )
 
-    last_err = ""
-    for model_name in ["gemini-3.8-flash"]:
+    prompt = (
+        f"Create a concise, practical smog protection and low-emission action plan for {city} (AQI {aqi}). "
+        f"Household: {household_profile}. Commute: {commute_mode}. "
+        f"Indoor setup: {has_purifier}. Budget: {budget_level}. "
+        "Keep every description and why_it_works to one clear sentence."
+    )
+
+    last_reason = "Unavailable"
+    for model_name in ["gemini-2.5-flash", "gemini-2.0-flash"]:
         try:
             response = client.models.generate_content(
                 model=model_name,
@@ -256,17 +248,11 @@ def generate_smog_plan(
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
                     response_schema=SmogActionPlan,
-                    thinking_config=types.ThinkingConfig(thinking_level="LOW"),
                 ),
             )
-            return (
-                SmogActionPlan.model_validate_json(response.text),
-                f"Live Gemini AI ({model_name} • {city} AQI {aqi})",
-            )
-        except Exception as e:
-            last_err = f"{type(e).__name__}: {str(e)[:100]}"
+            parsed = SmogActionPlan.model_validate_json(response.text)
+            return parsed, f"Live Gemini ({model_name} • {city} AQI {aqi})"
+        except Exception as exc:
+            last_reason = f"{type(exc).__name__}"
 
-    return (
-        get_instant_default_plan(city, aqi, household_profile, commute_mode, has_purifier),
-        f"Smart Parametric Fallback ({last_err})",
-    )
+    return fallback, f"Smart Parametric Fallback ({last_reason})"
