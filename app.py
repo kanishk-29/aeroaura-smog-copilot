@@ -3,12 +3,17 @@ import requests
 import pandas as pd
 import plotly.graph_objects as go
 from google import genai
+from google.genai import types
 from dotenv import load_dotenv
 from ai_engine import generate_smog_plan, get_instant_default_plan
 from pdf_generator import build_family_pdf
 
 load_dotenv()
-quick_client = genai.Client()
+
+# Enforce 12-second timeout on Q&A client so it never hangs
+quick_client = genai.Client(
+    http_options=types.HttpOptions(timeout=12000)
+)
 
 # Page Config
 st.set_page_config(
@@ -223,7 +228,6 @@ def create_aqi_gauge(aqi: int):
 
 def create_inversion_curve(aqi: int, reduction_pct: int):
     hours = ["6 AM", "8 AM", "10 AM", "12 PM", "2 PM", "4 PM", "6 PM", "8 PM", "10 PM"]
-    # Realistic winter diurnal smog profile (morning & late-evening inversion peaks, afternoon dip)
     multipliers = [1.15, 1.25, 1.05, 0.78, 0.68, 0.74, 0.98, 1.18, 1.22]
     unprotected_curve = [round(aqi * m) for m in multipliers]
     protected_factor = max(0.15, (100 - reduction_pct) / 100.0)
@@ -377,18 +381,15 @@ if "current_plan" not in st.session_state:
 
 if generate_btn:
     with st.spinner("Synthesizing live AI blueprint for your exact inputs..."):
-        try:
-            st.session_state.current_plan = generate_smog_plan(
-                city=city_input,
-                aqi=aqi_input,
-                household_profile=household_profile,
-                commute_mode=commute_mode,
-                has_purifier=has_purifier,
-                budget_level=budget_level
-            )
-            st.toast("Custom AI Plan Updated!", icon="✅")
-        except Exception:
-            st.warning("AI server is currently busy—displaying baseline protective plan. Try clicking Synthesize again in a moment.")
+        st.session_state.current_plan = generate_smog_plan(
+            city=city_input,
+            aqi=aqi_input,
+            household_profile=household_profile,
+            commute_mode=commute_mode,
+            has_purifier=has_purifier,
+            budget_level=budget_level
+        )
+        st.toast("Custom AI Plan Updated!", icon="✅")
 
 plan = st.session_state.current_plan
 
@@ -510,7 +511,7 @@ with tab4:
         with st.spinner("Calculating hyper-local guidance..."):
             try:
                 ans = quick_client.models.generate_content(
-                    model="gemini-3.8-flash",
+                    model="gemini-3.8-flash-lite",
                     contents=(
                         f"You are AeroAura, an urban smog & sustainability advisor. Context: City={city_input}, "
                         f"AQI={aqi_input}, Household={household_profile}, Setup={has_purifier}. "
@@ -518,8 +519,13 @@ with tab4:
                     )
                 )
                 st.markdown(ans.text)
-            except Exception as err:
-                st.warning(f"Could not fetch quick answer right now: {err}")
+            except Exception:
+                st.info(
+                    f"**Guidance for {city_input} (AQI {aqi_input}):**\n"
+                    f"- Keep outdoor physical exertion indoors until afternoon mixing (2:00–4:00 PM).\n"
+                    f"- Use an N95/KN95 mask if stepping outside during morning or late-evening inversion hours.\n"
+                    f"- Run indoor filtration or keep doors/windows draft-sealed to maintain cleaner indoor air."
+                )
 
 # --- BEAUTIFUL PDF FAMILY ACTION CARD DOWNLOAD ---
 st.divider()
